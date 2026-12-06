@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
   <div class="page-shell">
@@ -227,7 +227,7 @@
       <section class="section" id="reading">
         <div class="section-head">
           <h2 class="section-label">05 · Reading</h2>
-          <span class="section-meta">0 Books</span>
+          <span class="section-meta">1 Book</span>
         </div>
         <div class="table-head grid">
           <div data-ko="제목">Title &amp; Notes</div>
@@ -247,7 +247,7 @@
             <div class="venue" data-ko="대공황 · 주식시장 · 인간본성">Great Depression · Stock Market · Human Nature </div>
           </div>
           <div class="drawer">
-            <p>Why this book was interesting.</p>
+            <p>A narrative account of the 1929 crash that reconstructs the weeks around Black Thursday through the bankers, officials, and investors who lived them. What stayed with me was how the same optimism that fueled the boom made the warning signs easy to ignore — a reminder, for someone studying economics and finance, that markets are driven as much by human psychology as by numbers.</p>
           </div>
         </article>
 
@@ -268,14 +268,6 @@
           </div>
         </article>
         -->
-
-        <article class="row">
-          <div class="row-main grid">
-            <div><div class="title empty">Coming soon</div></div>
-            <div class="sub"></div>
-            <div class="venue"></div>
-          </div>
-        </article>
       </section>
     </main>
 
@@ -287,7 +279,10 @@
 
         <form id="gb-form" class="gb-form" autocomplete="off">
           <div class="gb-inputs">
-            <input id="gb-name" type="text" placeholder="Name" maxlength="30" required aria-label="Your name">
+            <div class="gb-name-wrap">
+              <input id="gb-name" type="text" placeholder="Name" maxlength="30" required aria-label="Your name">
+              <span id="gb-count-name" class="gb-count-chars">0 / 30</span>
+            </div>
             <div class="gb-msg-wrap">
               <input id="gb-msg" type="text" placeholder="Leave a message" maxlength="200" required aria-label="Your message">
               <span id="gb-count-chars" class="gb-count-chars">0 / 200</span>
@@ -399,9 +394,14 @@
         });
     }
 
-    // 메시지 글자 수 실시간 표시
+    // 글자 수 실시간 표시 (이름 / 메시지)
+    const gbNameInput = document.getElementById('gb-name');
+    const gbNameCount = document.getElementById('gb-count-name');
     const gbMsgInput = document.getElementById('gb-msg');
     const gbCharCount = document.getElementById('gb-count-chars');
+    gbNameInput.addEventListener('input', function () {
+      gbNameCount.textContent = `${gbNameInput.value.length} / 30`;
+    });
     gbMsgInput.addEventListener('input', function () {
       gbCharCount.textContent = `${gbMsgInput.value.length} / 200`;
     });
@@ -413,6 +413,15 @@
       const status = document.getElementById('gb-status');
       const btn = document.getElementById('gb-submit');
 
+      // 공백만 입력한 경우 저장하지 않고 안내 (trim 후 빈 값 검증)
+      if (!name || !message) {
+        status.textContent = 'Please enter both your name and a message.';
+        (!name ? gbNameInput : gbMsgInput).focus();
+        return;
+      }
+
+      // 전송 중에는 버튼을 잠가 중복 제출을 막음
+      if (btn.disabled) return;
       btn.disabled = true;
       status.textContent = 'Sending…';
 
@@ -423,8 +432,9 @@
       })
         .then(() => {
           status.textContent = 'Message sent!';
-          document.getElementById('gb-name').value = '';
-          document.getElementById('gb-msg').value = '';
+          gbNameInput.value = '';
+          gbMsgInput.value = '';
+          gbNameCount.textContent = '0 / 30';
           gbCharCount.textContent = '0 / 200';
           loadMessages();
           setTimeout(() => { status.textContent = ''; }, 3000);

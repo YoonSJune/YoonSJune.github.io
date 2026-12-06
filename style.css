@@ -159,7 +159,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-
   outline: none; flex: 1; min-width: 0;
 }
 .gb-inputs input:focus { border-color: var(--text); }
-.gb-inputs input#gb-name { flex: 0 0 140px; }
+
+.gb-name-wrap { position: relative; flex: 0 0 180px; display: flex; }
+.gb-name-wrap input { flex: 1; min-width: 0; padding: 0.45rem 3rem 0.45rem 0.65rem; }
 
 .gb-inputs button {
   font-family: var(--mono); font-size: 0.72rem; font-weight: 500;
@@ -212,7 +214,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-
 .gb-empty { font-size: 0.83rem; color: var(--muted); padding: 0.75rem 0.5rem; }
 
 @media (max-width: 820px) {
-  .gb-inputs input#gb-name { flex: 1 1 100%; }
+  .gb-name-wrap { flex: 1 1 100%; }
   .gb-msg-wrap { flex: 1 1 100%; }
   .gb-inputs button { width: 100%; }
 }
