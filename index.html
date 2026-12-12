@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=9">
+  <link rel="stylesheet" href="./style.css?v=10">
 </head>
 <body>
   <div class="page-shell">
@@ -134,7 +134,7 @@
         <article class="row">
           <div class="row-main grid">
             <div>
-              <div class="title">Economic Data Analysis and Forecasting</div>
+              <div class="title" data-ko="청년고용률 분석과 예측">Youth Employment Rate Analysis &amp; Forecasting</div>
               <div class="links">
                 <button type="button" class="toggle">[About ▾]</button>
               </div>
@@ -150,10 +150,14 @@
         <article class="row">
           <div class="row-main grid">
             <div>
-              <div class="title">Eureka Projects</div>
+              <div class="title">Campus Mailbox</div>
+              <div class="links">
+                <a href="https://main.d3kqxjtufesqre.amplifyapp.com/">Live ↗</a>
+                <a href="https://github.com/yoonseokseo9904/campus-mailbox">Code ↗</a>
+              </div>
             </div>
-            <div class="sub"></div>
-            <div class="venue">Planned</div>
+            <div class="sub" data-ko="웹 애플리케이션">Web Application</div>
+            <div class="venue">In Development</div>
           </div>
         </article>
       </section>
@@ -294,6 +298,11 @@
         </form>
 
         <div id="gb-list" class="gb-list"></div>
+        <div id="gb-pager" class="gb-pager" hidden>
+          <button type="button" id="gb-prev" class="gb-page-btn">← Prev</button>
+          <span id="gb-page-info" class="gb-page-info"></span>
+          <button type="button" id="gb-next" class="gb-page-btn">Next →</button>
+        </div>
       </section>
 
     <footer class="site-footer">
@@ -363,34 +372,82 @@
       return `${y}.${m}.${day}`;
     }
 
-    function renderMessages(data) {
-      const list = document.getElementById('gb-list');
-      const count = document.getElementById('gb-count');
-      count.textContent = `${data.length} Message${data.length !== 1 ? 's' : ''}`;
-      if (!data.length) {
-        list.innerHTML = '<p class="gb-empty">No messages yet. Be the first!</p>';
-        return;
-      }
-      list.innerHTML = data.map(m => `
-        <div class="gb-item">
-          <div class="gb-item-head">
-            <span class="gb-name">${escHtml(m.name)}</span>
-            <span class="gb-date">${formatDate(m.created_at)}</span>
-          </div>
-          <p class="gb-message">${escHtml(m.message)}</p>
-        </div>
-      `).join('');
-    }
+    // 방명록 글은 10개 단위로 페이지를 나누고, 각 글은 토글로 펼치고 닫는다.
+    const GB_PER_PAGE = 10;
+    let gbMessages = [];
+    let gbPage = 0;
 
     function escHtml(s) {
       return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    function renderMessages() {
+      const list = document.getElementById('gb-list');
+      const count = document.getElementById('gb-count');
+      const pager = document.getElementById('gb-pager');
+      const total = gbMessages.length;
+      count.textContent = `${total} Message${total !== 1 ? 's' : ''}`;
+
+      if (!total) {
+        list.innerHTML = '<p class="gb-empty">No messages yet. Be the first!</p>';
+        pager.hidden = true;
+        return;
+      }
+
+      const pageCount = Math.ceil(total / GB_PER_PAGE);
+      if (gbPage > pageCount - 1) gbPage = pageCount - 1;
+      if (gbPage < 0) gbPage = 0;
+      const start = gbPage * GB_PER_PAGE;
+      const slice = gbMessages.slice(start, start + GB_PER_PAGE);
+
+      list.innerHTML = slice.map((m, i) => `
+        <div class="gb-item">
+          <button type="button" class="gb-item-head" aria-expanded="false" aria-controls="gb-body-${i}">
+            <span class="gb-name">${escHtml(m.name)}</span>
+            <span class="gb-date">${formatDate(m.created_at)}</span>
+            <span class="gb-caret" aria-hidden="true">▾</span>
+          </button>
+          <p class="gb-message" id="gb-body-${i}" hidden>${escHtml(m.message)}</p>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.gb-item-head').forEach(function (head) {
+        head.addEventListener('click', function () {
+          const item = head.closest('.gb-item');
+          const body = item.querySelector('.gb-message');
+          const open = item.classList.toggle('open');
+          head.setAttribute('aria-expanded', open ? 'true' : 'false');
+          body.hidden = !open;
+        });
+      });
+
+      // 10개가 넘을 때만 페이지 이동 버튼을 보여준다.
+      if (pageCount > 1) {
+        pager.hidden = false;
+        document.getElementById('gb-page-info').textContent = `${gbPage + 1} / ${pageCount}`;
+        document.getElementById('gb-prev').disabled = gbPage === 0;
+        document.getElementById('gb-next').disabled = gbPage >= pageCount - 1;
+      } else {
+        pager.hidden = true;
+      }
+    }
+
+    document.getElementById('gb-prev').addEventListener('click', function () {
+      if (gbPage > 0) { gbPage--; renderMessages(); document.getElementById('guestbook').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    });
+    document.getElementById('gb-next').addEventListener('click', function () {
+      gbPage++; renderMessages(); document.getElementById('guestbook').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
     function loadMessages() {
-      sbFetch('guestbook?select=name,message,created_at&order=created_at.desc&limit=20')
-        .then(renderMessages)
+      sbFetch('guestbook?select=name,message,created_at&order=created_at.desc')
+        .then(function (data) {
+          gbMessages = data || [];
+          renderMessages();
+        })
         .catch(() => {
           document.getElementById('gb-list').innerHTML = '<p class="gb-empty">Failed to load messages.</p>';
+          document.getElementById('gb-pager').hidden = true;
         });
     }
 
@@ -436,6 +493,7 @@
           gbMsgInput.value = '';
           gbNameCount.textContent = '0 / 30';
           gbCharCount.textContent = '0 / 200';
+          gbPage = 0;
           loadMessages();
           setTimeout(() => { status.textContent = ''; }, 3000);
         })
