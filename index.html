@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=13">
+  <link rel="stylesheet" href="./style.css?v=14">
 </head>
 <body>
   <div class="page-shell">
@@ -377,14 +377,61 @@
       return `${y}.${m}.${day}`;
     }
 
-    // 방명록 글은 10개 단위로 페이지를 나누고, 각 글은 토글로 펼치고 닫는다.
+    // 방명록: 원글은 10개 단위 페이지. 원글 한 줄(이름 | 내용 | 날짜)이 넘치거나 답글이 있으면 More,
+    // 없으면 Reply 토글. 토글을 열면 전문 + 답글(3개씩 더보기/접기) + 답글 입력칸이 보인다.
     const GB_PER_PAGE = 10;
-    let gbMessages = [];
+    const GB_REPLY_STEP = 3;
+    let gbMessages = [];          // 원글 (최신순)
+    let gbReplies = {};           // 원글 id → 답글 배열 (오래된 순)
+    const gbOpen = new Set();     // 펼친 원글 id
+    const gbShown = {};           // 원글 id → 보여 줄 답글 수
     let gbPage = 0;
 
     function escHtml(s) {
       return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
+
+    function replyRowHtml(r) {
+      return `<li class="gb-reply">
+        <span class="gb-name" title="${escHtml(r.name)}">↳ ${escHtml(r.name)}</span>
+        <p class="gb-reply-text">${escHtml(r.message)}</p>
+        <span class="gb-date">${formatDate(r.created_at)}</span>
+      </li>`;
+    }
+
+    function renderThread(item) {
+      const id = Number(item.dataset.id);
+      const replies = gbReplies[id] || [];
+      const shown = Math.min(gbShown[id] || GB_REPLY_STEP, replies.length);
+      item.querySelector('.gb-replies').innerHTML = replies.slice(0, shown).map(replyRowHtml).join('');
+      const moreBtn = item.querySelector('.gb-replies-more');
+      const lessBtn = item.querySelector('.gb-replies-less');
+      const left = replies.length - shown;
+      moreBtn.hidden = left <= 0;
+      moreBtn.textContent = `More replies (+${Math.min(GB_REPLY_STEP, left)})`;
+      lessBtn.hidden = shown <= GB_REPLY_STEP;
+      item.querySelector('.gb-reply-nav').hidden = moreBtn.hidden && lessBtn.hidden;
+    }
+
+    function setToggleLabel(item) {
+      const id = Number(item.dataset.id);
+      const btn = item.querySelector('.gb-more');
+      const n = (gbReplies[id] || []).length;
+      if (item.classList.contains('open')) { btn.textContent = 'Less ▴'; return; }
+      const body = item.querySelector('.gb-message');
+      const overflow = body.scrollWidth > body.clientWidth + 1;
+      btn.textContent = n ? `More · ${n} ▾` : (overflow ? 'More ▾' : 'Reply ▾');
+    }
+
+    // 화면 폭이 바뀌면 한 줄 초과 여부를 다시 판단한다.
+    function gbMarkLong() {
+      document.querySelectorAll('#gb-list .gb-item').forEach(setToggleLabel);
+    }
+    let gbResizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(gbResizeTimer);
+      gbResizeTimer = setTimeout(gbMarkLong, 150);
+    });
 
     function renderMessages() {
       const list = document.getElementById('gb-list');
@@ -405,24 +452,85 @@
       const start = gbPage * GB_PER_PAGE;
       const slice = gbMessages.slice(start, start + GB_PER_PAGE);
 
-      list.innerHTML = slice.map((m, i) => `
-        <div class="gb-item">
+      list.innerHTML = slice.map(m => {
+        const open = gbOpen.has(m.id);
+        return `
+        <div class="gb-item${open ? ' open' : ''}" data-id="${m.id}">
           <div class="gb-row">
             <span class="gb-name" title="${escHtml(m.name)}">${escHtml(m.name)}</span>
             <div class="gb-body">
-              <p class="gb-message" id="gb-body-${i}">${escHtml(m.message)}</p>
-              <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-body-${i}" hidden>More ▾</button>
+              <p class="gb-message">${escHtml(m.message)}</p>
+              <button type="button" class="gb-more" aria-expanded="${open}" aria-controls="gb-thread-${m.id}"></button>
             </div>
             <span class="gb-date">${formatDate(m.created_at)}</span>
           </div>
-        </div>
-      `).join('');
+          <div class="gb-thread" id="gb-thread-${m.id}"${open ? '' : ' hidden'}>
+            <ul class="gb-replies"></ul>
+            <div class="gb-reply-nav">
+              <button type="button" class="gb-replies-more"></button>
+              <button type="button" class="gb-replies-less">Fewer replies</button>
+            </div>
+            <form class="gb-reply-form" autocomplete="off">
+              <input type="text" class="gb-reply-name" placeholder="Name" maxlength="10" required aria-label="Reply name">
+              <input type="text" class="gb-reply-msg" placeholder="Write a reply" maxlength="200" required aria-label="Reply message">
+              <span class="gb-reply-count">0 / 200</span>
+              <button type="submit" class="gb-reply-send">Reply</button>
+            </form>
+            <p class="gb-reply-status" aria-live="polite"></p>
+          </div>
+        </div>`;
+      }).join('');
 
-      list.querySelectorAll('.gb-more').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const open = btn.closest('.gb-item').classList.toggle('open');
-          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-          btn.textContent = open ? 'Less ▴' : 'More ▾';
+      list.querySelectorAll('.gb-item').forEach(function (item) {
+        const id = Number(item.dataset.id);
+        renderThread(item);
+
+        item.querySelector('.gb-more').addEventListener('click', function () {
+          const open = item.classList.toggle('open');
+          open ? gbOpen.add(id) : gbOpen.delete(id);
+          this.setAttribute('aria-expanded', open ? 'true' : 'false');
+          item.querySelector('.gb-thread').hidden = !open;
+          setToggleLabel(item);
+        });
+        item.querySelector('.gb-replies-more').addEventListener('click', function () {
+          gbShown[id] = Math.min((gbShown[id] || GB_REPLY_STEP) + GB_REPLY_STEP, (gbReplies[id] || []).length);
+          renderThread(item);
+        });
+        item.querySelector('.gb-replies-less').addEventListener('click', function () {
+          gbShown[id] = GB_REPLY_STEP;
+          renderThread(item);
+        });
+
+        const form = item.querySelector('.gb-reply-form');
+        const rName = form.querySelector('.gb-reply-name');
+        const rMsg = form.querySelector('.gb-reply-msg');
+        const rCount = form.querySelector('.gb-reply-count');
+        const rStatus = item.querySelector('.gb-reply-status');
+        rMsg.addEventListener('input', function () { rCount.textContent = `${rMsg.value.length} / 200`; });
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const name = rName.value.trim();
+          const message = rMsg.value.trim();
+          const btn = form.querySelector('.gb-reply-send');
+          if (!name || !message) {
+            rStatus.textContent = 'Please enter both your name and a reply.';
+            (!name ? rName : rMsg).focus();
+            return;
+          }
+          if (btn.disabled) return;
+          btn.disabled = true;
+          rStatus.textContent = 'Sending…';
+          sbFetch('guestbook', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({ name, message, parent_id: id })
+          })
+            .then(() => {
+              gbOpen.add(id);
+              gbShown[id] = (gbReplies[id] || []).length + 1; // 방금 단 답글까지 보이게
+              loadMessages();
+            })
+            .catch(() => { rStatus.textContent = 'Failed to send. Please try again.'; btn.disabled = false; });
         });
       });
       gbMarkLong();
@@ -438,20 +546,6 @@
       }
     }
 
-    // 이름과 날짜 사이 한 줄을 넘는 글에만 More 버튼을 보여준다. 화면 폭이 바뀌면 다시 판단한다.
-    function gbMarkLong() {
-      document.querySelectorAll('#gb-list .gb-item').forEach(function (item) {
-        if (item.classList.contains('open')) return;
-        const body = item.querySelector('.gb-message');
-        item.querySelector('.gb-more').hidden = body.scrollWidth <= body.clientWidth + 1;
-      });
-    }
-    let gbResizeTimer;
-    window.addEventListener('resize', function () {
-      clearTimeout(gbResizeTimer);
-      gbResizeTimer = setTimeout(gbMarkLong, 150);
-    });
-
     document.getElementById('gb-prev').addEventListener('click', function () {
       if (gbPage > 0) { gbPage--; renderMessages(); document.getElementById('guestbook').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     });
@@ -460,9 +554,14 @@
     });
 
     function loadMessages() {
-      sbFetch('guestbook?select=name,message,created_at&order=created_at.desc')
+      sbFetch('guestbook?select=id,parent_id,name,message,created_at&order=created_at.desc')
         .then(function (data) {
-          gbMessages = data || [];
+          const rows = data || [];
+          gbMessages = rows.filter(r => r.parent_id == null);
+          gbReplies = {};
+          rows.filter(r => r.parent_id != null).reverse().forEach(function (r) {
+            (gbReplies[r.parent_id] = gbReplies[r.parent_id] || []).push(r);
+          });
           renderMessages();
         })
         .catch(() => {
