@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=15">
+  <link rel="stylesheet" href="./style.css?v=16">
 </head>
 <body>
   <div class="page-shell">
@@ -429,9 +429,16 @@
       const btn = item.querySelector('.gb-more');
       const n = (gbReplies[id] || []).length;
       if (item.classList.contains('open')) { btn.textContent = 'Less ▴'; return; }
+      if (n) { btn.textContent = `More · ${n} ▾`; return; }
+      // 버튼 글자가 들어간 상태에서 재야 내용 칸의 실제 폭이 나온다.
+      // 라벨을 바꾸면 버튼 폭이 달라지므로, 바뀐 라벨로 한 번 더 잰다.
       const body = item.querySelector('.gb-message');
-      const overflow = body.scrollWidth > body.clientWidth + 1;
-      btn.textContent = n ? `More · ${n} ▾` : (overflow ? 'More ▾' : 'Reply ▾');
+      if (!btn.textContent) btn.textContent = 'Reply ▾';
+      for (let k = 0; k < 2; k++) {
+        const label = body.scrollWidth > body.clientWidth + 1 ? 'More ▾' : 'Reply ▾';
+        if (btn.textContent === label) break;
+        btn.textContent = label;
+      }
     }
 
     // 화면 폭이 바뀌면 한 줄 초과 여부를 다시 판단한다.
@@ -443,6 +450,8 @@
       clearTimeout(gbResizeTimer);
       gbResizeTimer = setTimeout(gbMarkLong, 150);
     });
+    // 웹폰트가 늦게 적용되면 글자 폭이 바뀌므로 폰트 로딩이 끝난 뒤 다시 판단한다.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(gbMarkLong);
 
     function renderMessages() {
       const list = document.getElementById('gb-list');

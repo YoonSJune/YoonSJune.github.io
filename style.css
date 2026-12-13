@@ -221,7 +221,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-
 .gb-item.open .gb-message { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
 .gb-date { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
 .gb-more {
-  flex-shrink: 0; padding: 0; background: none; border: 0; cursor: pointer;
+  flex-shrink: 0; min-width: 7ch; text-align: left; /* Reply/More 라벨 폭을 같게 해 판정이 뒤집히지 않게 */
+  padding: 0; background: none; border: 0; cursor: pointer;
   font-family: var(--mono); font-size: 0.66rem; color: var(--muted); white-space: nowrap;
 }
 .gb-more:hover { color: var(--text); }
