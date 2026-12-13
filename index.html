@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=11">
+  <link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
   <div class="page-shell">
@@ -407,24 +407,23 @@
 
       list.innerHTML = slice.map((m, i) => `
         <div class="gb-item">
-          <button type="button" class="gb-item-head" aria-expanded="false" aria-controls="gb-body-${i}">
+          <div class="gb-item-head">
             <span class="gb-name">${escHtml(m.name)}</span>
             <span class="gb-date">${formatDate(m.created_at)}</span>
-            <span class="gb-caret" aria-hidden="true">▾</span>
-          </button>
-          <p class="gb-message" id="gb-body-${i}" hidden>${escHtml(m.message)}</p>
+          </div>
+          <p class="gb-message" id="gb-body-${i}">${escHtml(m.message)}</p>
+          <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-body-${i}" hidden>More ▾</button>
         </div>
       `).join('');
 
-      list.querySelectorAll('.gb-item-head').forEach(function (head) {
-        head.addEventListener('click', function () {
-          const item = head.closest('.gb-item');
-          const body = item.querySelector('.gb-message');
-          const open = item.classList.toggle('open');
-          head.setAttribute('aria-expanded', open ? 'true' : 'false');
-          body.hidden = !open;
+      list.querySelectorAll('.gb-more').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const open = btn.closest('.gb-item').classList.toggle('open');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          btn.textContent = open ? 'Less ▴' : 'More ▾';
         });
       });
+      gbMarkLong();
 
       // 10개가 넘을 때만 페이지 이동 버튼을 보여준다.
       if (pageCount > 1) {
@@ -436,6 +435,20 @@
         pager.hidden = true;
       }
     }
+
+    // 3줄(미리보기)을 넘는 글에만 More 버튼을 보여준다. 화면 폭이 바뀌면 다시 판단한다.
+    function gbMarkLong() {
+      document.querySelectorAll('#gb-list .gb-item').forEach(function (item) {
+        if (item.classList.contains('open')) return;
+        const body = item.querySelector('.gb-message');
+        item.querySelector('.gb-more').hidden = body.scrollHeight <= body.clientHeight + 1;
+      });
+    }
+    let gbResizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(gbResizeTimer);
+      gbResizeTimer = setTimeout(gbMarkLong, 150);
+    });
 
     document.getElementById('gb-prev').addEventListener('click', function () {
       if (gbPage > 0) { gbPage--; renderMessages(); document.getElementById('guestbook').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
