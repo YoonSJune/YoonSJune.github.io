@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="./style.css?v=12">
+  <link rel="stylesheet" href="./style.css?v=13">
 </head>
 <body>
   <div class="page-shell">
@@ -289,8 +289,8 @@
         <form id="gb-form" class="gb-form" autocomplete="off">
           <div class="gb-inputs">
             <div class="gb-name-wrap">
-              <input id="gb-name" type="text" placeholder="Name" maxlength="30" required aria-label="Your name">
-              <span id="gb-count-name" class="gb-count-chars">0 / 30</span>
+              <input id="gb-name" type="text" placeholder="Name" maxlength="10" required aria-label="Your name">
+              <span id="gb-count-name" class="gb-count-chars">0 / 10</span>
             </div>
             <div class="gb-msg-wrap">
               <input id="gb-msg" type="text" placeholder="Leave a message" maxlength="200" required aria-label="Your message">
@@ -407,12 +407,14 @@
 
       list.innerHTML = slice.map((m, i) => `
         <div class="gb-item">
-          <div class="gb-item-head">
-            <span class="gb-name">${escHtml(m.name)}</span>
+          <div class="gb-row">
+            <span class="gb-name" title="${escHtml(m.name)}">${escHtml(m.name)}</span>
+            <div class="gb-body">
+              <p class="gb-message" id="gb-body-${i}">${escHtml(m.message)}</p>
+              <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-body-${i}" hidden>More ▾</button>
+            </div>
             <span class="gb-date">${formatDate(m.created_at)}</span>
           </div>
-          <p class="gb-message" id="gb-body-${i}">${escHtml(m.message)}</p>
-          <button type="button" class="gb-more" aria-expanded="false" aria-controls="gb-body-${i}" hidden>More ▾</button>
         </div>
       `).join('');
 
@@ -436,12 +438,12 @@
       }
     }
 
-    // 3줄(미리보기)을 넘는 글에만 More 버튼을 보여준다. 화면 폭이 바뀌면 다시 판단한다.
+    // 이름과 날짜 사이 한 줄을 넘는 글에만 More 버튼을 보여준다. 화면 폭이 바뀌면 다시 판단한다.
     function gbMarkLong() {
       document.querySelectorAll('#gb-list .gb-item').forEach(function (item) {
         if (item.classList.contains('open')) return;
         const body = item.querySelector('.gb-message');
-        item.querySelector('.gb-more').hidden = body.scrollHeight <= body.clientHeight + 1;
+        item.querySelector('.gb-more').hidden = body.scrollWidth <= body.clientWidth + 1;
       });
     }
     let gbResizeTimer;
@@ -475,7 +477,7 @@
     const gbMsgInput = document.getElementById('gb-msg');
     const gbCharCount = document.getElementById('gb-count-chars');
     gbNameInput.addEventListener('input', function () {
-      gbNameCount.textContent = `${gbNameInput.value.length} / 30`;
+      gbNameCount.textContent = `${gbNameInput.value.length} / 10`;
     });
     gbMsgInput.addEventListener('input', function () {
       gbCharCount.textContent = `${gbMsgInput.value.length} / 200`;
@@ -509,7 +511,7 @@
           status.textContent = 'Message sent!';
           gbNameInput.value = '';
           gbMsgInput.value = '';
-          gbNameCount.textContent = '0 / 30';
+          gbNameCount.textContent = '0 / 10';
           gbCharCount.textContent = '0 / 200';
           gbPage = 0;
           loadMessages();
