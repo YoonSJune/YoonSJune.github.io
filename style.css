@@ -228,6 +228,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-
   display: flex; justify-content: center; align-items: center;
   gap: 1rem; margin-top: 1.1rem;
 }
+.gb-pager[hidden] { display: none; }
 .gb-page-btn {
   font-family: var(--mono); font-size: 0.7rem;
   background: none; border: 1px solid var(--rule-strong); color: var(--text);
